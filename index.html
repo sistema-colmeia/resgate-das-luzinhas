@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Resgate das Luzinhas — jogo calmo de apontar e clicar</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height:100%; overflow:hidden; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    color:#f2fbff; user-select:none; touch-action: manipulation;
+    background:
+      radial-gradient(1200px 700px at 80% -10%, rgba(120,190,220,.25), transparent 60%),
+      radial-gradient(900px 600px at 10% 110%, rgba(70,160,150,.20), transparent 60%),
+      linear-gradient(170deg, #0a2233 0%, #0d3049 48%, #11455a 100%);
+  }
+  #estrelas { position:fixed; inset:0; overflow:hidden; pointer-events:none; }
+  .estrela { position:absolute; border-radius:50%; background:#dff6ff; opacity:.7; animation: cintilar 3.5s ease-in-out infinite alternate; }
+  @keyframes cintilar { from { opacity:.25; } to { opacity:.85; } }
+  #lua {
+    position:fixed; top:86px; right:26px; width:74px; height:74px; border-radius:50%;
+    background: radial-gradient(circle at 38% 35%, #fffbe9, #f3e5b8 60%, #e7d193);
+    box-shadow: 0 0 55px rgba(250,238,180,.55), 0 0 130px rgba(250,238,180,.25);
+    pointer-events:none;
+  }
+  #grama {
+    position:fixed; left:0; right:0; bottom:0; height:90px; pointer-events:none;
+    background: linear-gradient(to top, rgba(9,44,38,.95), rgba(9,44,38,0));
+  }
+
+  header {
+    position:fixed; top:0; left:0; right:0; z-index:30;
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+    padding:12px 16px;
+    background: rgba(7,26,38,.55); backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255,255,255,.12);
+  }
+  h1 { font-size:20px; font-weight:700; letter-spacing:.3px; text-shadow:0 2px 10px rgba(0,0,0,.35); }
+  #missao { font-size:14px; opacity:.95; margin-top:2px; }
+  .controles { display:flex; gap:8px; flex-wrap:wrap; }
+  button {
+    font-size:15px; padding:10px 15px; border-radius:999px; min-height:44px;
+    border:1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12);
+    color:#f2fbff; cursor:pointer; backdrop-filter: blur(4px);
+  }
+  button:active { background: rgba(255,255,255,.28); }
+  button.ativo { background:#2e7d8c; border-color:#8fe0ea; }
+
+  #hud {
+    position:fixed; top:86px; left:16px; z-index:30;
+    background: rgba(7,26,38,.55); border:1px solid rgba(255,255,255,.14);
+    border-radius:16px; padding:10px 14px; backdrop-filter: blur(8px); min-width:210px;
+  }
+  #nivel { font-size:16px; font-weight:700; }
+  #barraFundo { margin-top:7px; height:12px; border-radius:999px; background: rgba(255,255,255,.15); overflow:hidden; }
+  #barra { height:100%; width:0%; border-radius:999px; background: linear-gradient(90deg, #ffe98a, #ffc93c); box-shadow:0 0 12px rgba(255,220,110,.8); transition: width .5s ease; }
+  #placar { margin-top:6px; font-size:14px; opacity:.95; }
+
+  #ceu { position:fixed; inset:0; overflow:hidden; }
+  .bolha {
+    position:absolute; border-radius:50%; cursor:pointer;
+    background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.9), rgba(255,255,255,.18) 42%, rgba(255,255,255,.06) 70%);
+    border: 2px solid rgba(255,255,255,.4);
+    box-shadow: 0 0 26px rgba(170,225,240,.35), inset 0 0 20px rgba(255,255,255,.28), inset -8px -10px 18px rgba(140,200,225,.25);
+    display:flex; align-items:center; justify-content:center;
+    transition: transform .3s ease, opacity .3s ease;
+    animation: balanco 5.5s ease-in-out infinite alternate;
+  }
+  @keyframes balanco { from { margin-left:0; } to { margin-left:12px; } }
+  .bolha.estourando { transform: scale(1.45); opacity:0; pointer-events:none; }
+  .vagalume { position:relative; width:34%; height:34%; pointer-events:none; }
+  .vagalume .corpo {
+    position:absolute; inset:22% 26%; border-radius:50%;
+    background: radial-gradient(circle at 40% 35%, #fff9c9, #ffd93c 55%, #f0a51f);
+    box-shadow: 0 0 16px 6px rgba(255,217,60,.75);
+    animation: pulsar 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes pulsar { from { transform: scale(.92); filter:brightness(.95);} to { transform: scale(1.08); filter:brightness(1.15);} }
+  .vagalume .asa {
+    position:absolute; top:2%; width:44%; height:52%; border-radius:50%;
+    background: rgba(255,255,255,.55);
+  }
+  .vagalume .asa.e { left:-6%; transform: rotate(-28deg); }
+  .vagalume .asa.d { right:-6%; transform: rotate(28deg); }
+
+  .voando {
+    position:fixed; z-index:40; width:22px; height:22px; border-radius:50%; pointer-events:none;
+    background: radial-gradient(circle at 40% 35%, #fff9c9, #ffd93c 60%, #f0a51f);
+    box-shadow: 0 0 18px 8px rgba(255,217,60,.8);
+    transition: left 1s ease-in, top 1s ease-in, transform 1s ease-in, opacity 1s ease-in;
+  }
+  .onda { position:absolute; border-radius:50%; pointer-events:none; border:3px solid rgba(200,242,248,.75); animation: onda 1.1s ease-out forwards; }
+  @keyframes onda { from { transform:scale(.2); opacity:.9; } to { transform:scale(1.7); opacity:0; } }
+  .brilho { position:absolute; border-radius:50%; pointer-events:none; background: rgba(255,240,170,.95); box-shadow:0 0 10px 3px rgba(255,225,120,.7); animation: subir 1.5s ease-out forwards; }
+  @keyframes subir { from { transform:translateY(0); opacity:1; } to { transform:translateY(-80px); opacity:0; } }
+
+  .painel {
+    position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+    background: rgba(5,20,30,.72); padding:20px; text-align:center;
+  }
+  .cartao {
+    background: linear-gradient(165deg, rgba(23,66,88,.97), rgba(13,44,62,.97));
+    border:1px solid rgba(255,255,255,.22); border-radius:24px;
+    padding:28px 24px; max-width:420px; width:100%;
+    box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  }
+  .cartao h2 { font-size:26px; margin-bottom:10px; }
+  .cartao p { font-size:17px; line-height:1.45; opacity:.96; }
+  .cartao .botoes { margin-top:20px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .cartao button { background:#2e7d8c; border-color:#8fe0ea; font-weight:600; }
+  .cartao button.sec { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.35); font-weight:400; }
+
+  #respiracao { z-index:60; flex-direction:column; gap:26px; }
+  #circulo {
+    width:150px; height:150px; border-radius:50%; margin:0 auto;
+    background: radial-gradient(circle at 35% 32%, #d8f6f9, #4fa8b5);
+    box-shadow: 0 0 60px rgba(140,220,230,.5);
+    transition: transform 4s ease-in-out;
+  }
+  #textoResp { font-size:24px; min-height:32px; }
+  #dica {
+    position:fixed; left:0; right:0; bottom:12px; z-index:10; text-align:center;
+    font-size:14.5px; opacity:.88; padding:0 16px; pointer-events:none; text-shadow:0 1px 6px rgba(0,0,0,.5);
+  }
+</style>
+</head>
+<body>
+<div id="estrelas"></div>
+<div id="lua"></div>
+<div id="grama"></div>
+
+<header>
+  <div>
+    <h1>✨ Resgate das Luzinhas</h1>
+    <div id="missao">Os vaga-lumes ficaram presos nas bolhas! Toque nas bolhas para libertar todos e passar de nível. 🌙</div>
+  </div>
+  <div class="controles">
+    <button id="btnSom" class="ativo" aria-pressed="true">🔊 Som: ligado</button>
+    <button id="btnResp">🫁 Respirar junto</button>
+  </div>
+</header>
+
+<div id="hud">
+  <div id="nivel">Nível 1 · Jardim da Noite</div>
+  <div id="barraFundo"><div id="barra"></div></div>
+  <div id="placar">⭐ Luzinhas salvas: <span id="salvasNivel">0</span>/<span id="metaNivel">5</span> · Total: <span id="totalSalvas">0</span></div>
+</div>
+
+<div id="ceu" aria-label="Área do jogo: toque nas bolhas para libertar os vaga-lumes"></div>
+<div id="dica">Sem tempo correndo e sem perder: se uma bolha escapar, outra nasce. Jogue no seu ritmo. 💙</div>
+
+<div class="painel" id="fimNivel">
+  <div class="cartao">
+    <h2>🎉 Nível completo!</h2>
+    <p id="textoNivel">Você libertou todas as luzinhas deste jardim. Respire fundo… elas estão brilhando por sua causa. ✨</p>
+    <div class="botoes">
+      <button id="btnProximo">➡️ Próximo nível</button>
+      <button id="btnResp2" class="sec">🫁 Respirar um pouco</button>
+    </div>
+  </div>
+</div>
+
+<div class="painel" id="respiracao" role="dialog" aria-label="Modo respiração guiada">
+  <div class="cartao" style="background:transparent;border:none;box-shadow:none;">
+    <div id="circulo"></div>
+    <div id="textoResp" style="margin-top:22px;">Vamos respirar juntos…</div>
+    <div class="botoes"><button id="btnVoltar">Voltar ao jogo</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var ceu = document.getElementById('ceu');
+  var barra = document.getElementById('barra');
+  var nivelEl = document.getElementById('nivel');
+  var salvasNivelEl = document.getElementById('salvasNivel');
+  var metaNivelEl = document.getElementById('metaNivel');
+  var totalEl = document.getElementById('totalSalvas');
+  var fimNivel = document.getElementById('fimNivel');
+  var textoNivel = document.getElementById('textoNivel');
+
+  var nivel = 1, salvasNivel = 0, total = 0, meta = 5;
+  var somLigado = true, audioCtx = null, timer = null, jogando = true;
+  var notas = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+  var cenarios = ['Jardim da Noite','Lagoa Serena','Clareira das Estrelas','Vale Tranquilo','Bosque Brilhante','Céu do Amanhecer'];
+
+  // estrelinhas de fundo
+  var estrelas = document.getElementById('estrelas');
+  for(var i=0;i<70;i++){
+    var e = document.createElement('div');
+    e.className = 'estrela';
+    var t = 1.5 + Math.random()*2.5;
+    e.style.width = t+'px'; e.style.height = t+'px';
+    e.style.left = Math.random()*100+'%'; e.style.top = Math.random()*100+'%';
+    e.style.animationDelay = (Math.random()*3)+'s';
+    estrelas.appendChild(e);
+  }
+
+  function garantirAudio(){
+    if(!audioCtx){ try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(err){ audioCtx = null; } }
+    if(audioCtx && audioCtx.state === 'suspended'){ audioCtx.resume(); }
+  }
+  function tocarNota(alegre){
+    if(!somLigado || !audioCtx) return;
+    var freq = notas[Math.floor(Math.random()*notas.length)] * (alegre ? 1.5 : 1);
+    var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.value = freq;
+    var agora = audioCtx.currentTime;
+    gain.gain.setValueAtTime(0.0001, agora);
+    gain.gain.exponentialRampToValueAtTime(0.11, agora + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, agora + 0.9);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(agora); osc.stop(agora + 1.0);
+  }
+
+  function intervaloSpawn(){ return Math.max(620, 1500 - (nivel-1)*130); }
+  function velocidadeSubida(){ return 15000 - Math.min(6000, (nivel-1)*900); } // ms para atravessar a tela
+
+  function criarOnda(x, y, tamanho){
+    var onda = document.createElement('div');
+    onda.className = 'onda';
+    onda.style.width = tamanho+'px'; onda.style.height = tamanho+'px';
+    onda.style.left = (x - tamanho/2)+'px'; onda.style.top = (y - tamanho/2)+'px';
+    ceu.appendChild(onda);
+    setTimeout(function(){ onda.remove(); }, 1200);
+  }
+  function criarBrilhos(x, y){
+    for(var i=0;i<7;i++){
+      var b = document.createElement('div');
+      b.className = 'brilho';
+      var t = 4 + Math.random()*6;
+      b.style.width = t+'px'; b.style.height = t+'px';
+      b.style.left = (x + (Math.random()*52 - 26))+'px';
+      b.style.top = (y + (Math.random()*24 - 12))+'px';
+      ceu.appendChild(b);
+      setTimeout(function(el){ el.remove(); }, 1600, b);
+    }
+  }
+  function voarAtePlacar(x, y){
+    var v = document.createElement('div');
+    v.className = 'voando';
+    v.style.left = (x-11)+'px'; v.style.top = (y-11)+'px';
+    document.body.appendChild(v);
+    var alvo = document.getElementById('hud').getBoundingClientRect();
+    requestAnimationFrame(function(){
+      v.style.left = (alvo.left + 26)+'px';
+      v.style.top = (alvo.top + 20)+'px';
+      v.style.transform = 'scale(.45)';
+      v.style.opacity = '.55';
+    });
+    setTimeout(function(){ v.remove(); }, 1100);
+  }
+
+  function atualizarPlacar(){
+    salvasNivelEl.textContent = salvasNivel;
+    metaNivelEl.textContent = meta;
+    totalEl.textContent = total;
+    barra.style.width = Math.min(100, (salvasNivel/meta)*100) + '%';
+    nivelEl.textContent = 'Nível ' + nivel + ' · ' + cenarios[(nivel-1) % cenarios.length];
+  }
+
+  function completarNivel(){
+    jogando = false;
+    if(timer) clearInterval(timer);
+    textoNivel.textContent = 'Você libertou ' + meta + ' luzinhas no ' + cenarios[(nivel-1) % cenarios.length] +
+      '! Total de luzinhas salvas: ' + total + '. Respire fundo… elas estão brilhando por sua causa. ✨';
+    fimNivel.style.display = 'flex';
+    for(var i=0;i<3;i++){ setTimeout(function(){ tocarNota(true); }, i*180); }
+  }
+
+  function criarBolha(){
+    if(!jogando) return;
+    var bolha = document.createElement('div');
+    bolha.className = 'bolha';
+    var tamanho = 74 + Math.random()*46; // grande e fácil de acertar
+    bolha.style.width = tamanho+'px'; bolha.style.height = tamanho+'px';
+    var x = 8 + Math.random()*Math.max(20, window.innerWidth - tamanho - 16);
+    bolha.style.left = x+'px';
+    bolha.style.top = (window.innerHeight + 10)+'px';
+    bolha.innerHTML = '<div class="vagalume"><span class="asa e"></span><span class="asa d"></span><div class="corpo"></div></div>';
+    bolha.setAttribute('role','button');
+    bolha.setAttribute('aria-label','Bolha com vaga-lume: toque para libertar');
+    ceu.appendChild(bolha);
+
+    var duracao = velocidadeSubida() * (0.9 + Math.random()*0.25);
+    var inicio = null, removida = false;
+    function passo(ts){
+      if(removida) return;
+      if(!inicio) inicio = ts;
+      var p = (ts - inicio) / duracao;
+      if(p >= 1){ // escapou: some sem punição, outra nasce no fluxo normal
+        bolha.style.opacity = '0';
+        setTimeout(function(){ bolha.remove(); }, 350);
+        removida = true; return;
+      }
+      bolha.style.top = (window.innerHeight + 10 - p * (window.innerHeight + tamanho + 150)) + 'px';
+      requestAnimationFrame(passo);
+    }
+    requestAnimationFrame(passo);
+
+    bolha.addEventListener('pointerdown', function(ev){
+      ev.preventDefault();
+      if(removida) return;
+      removida = true;
+      garantirAudio(); tocarNota(false);
+      var r = bolha.getBoundingClientRect();
+      var cx = r.left + r.width/2, cy = r.top + r.height/2;
+      criarOnda(cx, cy, r.width);
+      criarBrilhos(cx, cy);
+      voarAtePlacar(cx, cy);
+      bolha.classList.add('estourando');
+      setTimeout(function(){ bolha.remove(); }, 300);
+      if(navigator.vibrate){ navigator.vibrate(12); }
+      salvasNivel++; total++;
+      atualizarPlacar();
+      if(salvasNivel >= meta){ setTimeout(completarNivel, 650); }
+    });
+  }
+
+  function iniciar(){
+    if(timer) clearInterval(timer);
+    timer = setInterval(criarBolha, intervaloSpawn());
+  }
+  for(var i=0;i<3;i++){ setTimeout(criarBolha, i*600); }
+  iniciar();
+  atualizarPlacar();
+
+  ceu.addEventListener('pointerdown', function(ev){
+    if(ev.target === ceu){ criarOnda(ev.clientX, ev.clientY, 70); }
+  });
+
+  document.getElementById('btnProximo').addEventListener('click', function(){
+    nivel++; salvasNivel = 0; meta = 5 + (nivel-1)*3;
+    fimNivel.style.display = 'none';
+    jogando = true;
+    atualizarPlacar(); iniciar();
+    for(var i=0;i<3;i++){ setTimeout(criarBolha, i*500); }
+  });
+
+  var btnSom = document.getElementById('btnSom');
+  btnSom.addEventListener('click', function(){
+    somLigado = !somLigado;
+    btnSom.textContent = somLigado ? '🔊 Som: ligado' : '🔇 Som: desligado';
+    btnSom.classList.toggle('ativo', somLigado);
+    btnSom.setAttribute('aria-pressed', somLigado);
+    if(somLigado){ garantirAudio(); tocarNota(false); }
+  });
+
+  // Respiração guiada 4-4-4
+  var resp = document.getElementById('respiracao');
+  var circulo = document.getElementById('circulo');
+  var textoResp = document.getElementById('textoResp');
+  var respTimers = [], respirando = false;
+  function cicloResp(){
+    if(!respirando) return;
+    textoResp.textContent = 'Inspira… 🌿';
+    circulo.style.transform = 'scale(1.45)';
+    respTimers.push(setTimeout(function(){
+      if(!respirando) return;
+      textoResp.textContent = 'Segura… 💙';
+      respTimers.push(setTimeout(function(){
+        if(!respirando) return;
+        textoResp.textContent = 'Solta devagar… 🌊';
+        circulo.style.transform = 'scale(1)';
+        respTimers.push(setTimeout(cicloResp, 4000));
+      }, 4000));
+    }, 4000));
+  }
+  function abrirResp(){
+    resp.style.display = 'flex';
+    respirando = true;
+    circulo.style.transform = 'scale(1)';
+    respTimers.push(setTimeout(cicloResp, 350));
+  }
+  document.getElementById('btnResp').addEventListener('click', abrirResp);
+  document.getElementById('btnResp2').addEventListener('click', function(){ fimNivel.style.display='none'; abrirResp(); });
+  document.getElementById('btnVoltar').addEventListener('click', function(){
+    respirando = false;
+    respTimers.forEach(clearTimeout); respTimers = [];
+    resp.style.display = 'none';
+    if(!jogando && salvasNivel >= meta){ fimNivel.style.display = 'flex'; }
+  });
+})();
+</script>
+</body>
+</html>
